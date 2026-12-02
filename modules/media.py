@@ -289,6 +289,7 @@ def list_chunks(chunk_dir):
         return []
 
     chunks = []
+    previous_start = None
     for line in rows.split("\n"):
         row = line.strip()
         if not row:
@@ -309,11 +310,12 @@ def list_chunks(chunk_dir):
             or not math.isfinite(end)
             or start < 0
             or end <= start
-            or (chunks and start <= chunks[-1]["start"])
+            or (previous_start is not None and start <= previous_start)
         ):
             return []
         if chunks:
             chunks[-1]["next_start"] = start
+        previous_start = start
         chunks.append(
             {
                 "idx": len(chunks),

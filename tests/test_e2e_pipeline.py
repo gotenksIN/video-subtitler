@@ -1027,6 +1027,7 @@ def test_text_validation_retries_report_all_invalid_cues(
     for request in corrective_requests:
         for change in invalid:
             cue_id = change["id"]
+            assert isinstance(cue_id, int)
             assert f"subtitle ID {cue_id} changes dialogue turns or labels" in (
                 request.contents
             )

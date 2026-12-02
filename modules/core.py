@@ -4,6 +4,7 @@ import itertools
 import re
 import urllib.parse
 from collections import Counter
+from collections.abc import Collection
 from pathlib import Path
 from typing import Literal
 
@@ -251,7 +252,7 @@ def _source_labels(text):
     }
 
 
-def _refinement_label_re(source_labels=()):
+def _refinement_label_re(source_labels: Collection[str] = ()):
     if not source_labels:
         return REFINEMENT_LABEL_RE
     names = "|".join(

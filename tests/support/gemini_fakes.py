@@ -61,9 +61,13 @@ class ScriptedGeminiClient:
             kind = "youtube"
         return kind
 
-    def create_client(self, **kwargs):
+    def create_client(self, *, http_options=None, **kwargs):
         active = local()
-        options = dict(kwargs.get("http_options") or {})
+        base_options = (
+            http_options.model_copy()
+            if isinstance(http_options, types.HttpOptions)
+            else types.HttpOptions(**(http_options or {}))
+        )
 
         def handle(wire_request):
             model, contents, config = active.request
@@ -75,16 +79,23 @@ class ScriptedGeminiClient:
                 str(wire_request.url),
                 wire_request.headers,
                 json.loads(wire_request.content),
-                types.HttpOptions(**options),
+                client_options.model_copy(),
             )
             return self._respond(request)
 
-        options["httpx_client"] = httpx2.Client(transport=httpx2.MockTransport(handle))
-        client = _REAL_CLIENT(**{**kwargs, "http_options": options})
+        client_options = base_options.model_copy(
+            update={
+                "httpx_client": httpx2.Client(transport=httpx2.MockTransport(handle))
+            }
+        )
+        client = _REAL_CLIENT(http_options=client_options, **kwargs)
         generate = client.models.generate_content_stream
 
-        def generate_content_stream(*, model, contents, config):
-            active.request = (model, contents, config)
+        def generate_content_stream(*, model, contents, config=None):
+            recorded_config = (
+                config if config is not None else types.GenerateContentConfig()
+            )
+            active.request = (model, contents, recorded_config)
             try:
                 yield from generate(model=model, contents=contents, config=config)
             finally:

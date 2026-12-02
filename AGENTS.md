@@ -66,6 +66,6 @@ For documentation or instruction edits, do not run pytest, ruff, compileall, she
 | `gemini_subs.py` | `uv run pytest tests/test_cli.py` and `uv run python gemini_subs.py --help`. |
 | `scripts/benchmark.py` | `uv run pytest tests/test_e2e_pipeline.py -k benchmark` and `./scripts/benchmark.py --help`. |
 | `tests/` | Run `uv run pytest <changed-test-file>` (or `uv run pytest` when editing `tests/conftest.py` or `tests/support/`). |
-| Python production or test files | `uv run ruff check <changed-file>` and `uv run ruff format --check <changed-file>`. |
+| Python production or test files | `uv run ruff check <changed-file>`, `uv run ruff format --check <changed-file>`, and `uv run ty check`. |
 
 Run the full `uv run pytest` suite when the user requests it or when a change alters cross-module contracts.

@@ -34,14 +34,11 @@ _CAPTIONS_ADAPTER = TypeAdapter(list[core.Caption])
 
 def create_client(api_key, base_url):
     """Create a Gemini API client instance with configured credentials and retries."""
-    kwargs = {}
-    if api_key:
-        kwargs["api_key"] = api_key
-    http_options = {"retry_options": types.HttpRetryOptions()}
-    if base_url:
-        http_options["base_url"] = base_url
-    kwargs["http_options"] = http_options
-    return genai.Client(**kwargs)
+    http_options = types.HttpOptions(
+        retry_options=types.HttpRetryOptions(),
+        base_url=base_url or None,
+    )
+    return genai.Client(api_key=api_key or None, http_options=http_options)
 
 
 def _normalize_model_name(model_name):
