@@ -1,71 +1,51 @@
-# Agent specification
+# Agent instructions
 
-## Domain documentation
+Only project rules, rejected alternatives, and workflow constraints that cannot be inferred from the codebase live here.
 
-`CONTEXT.md` documents the project's architectural choices, domain rules, and design decisions.
-Read `CONTEXT.md` before changing code, tests, scripts, or documentation.
-Keep `CONTEXT.md` up-to-date whenever architectural choices, domain rules, or design decisions change.
-Use terms defined in `CONTEXT.md` rather than introducing synonyms.
+## Architectural decisions (do not reverse without approval)
 
-## Development rules
+- Keep `xhigh` thinking omitted; it is too token-heavy.
+- Keep static video input for Pass 0 YouTube analysis and Pass 1 chunks instead of `MediaProcessing.AGENTIC` (commit `618d123` benchmark: 2.8x latency and 10.9x thought/output tokens for 2.5% fewer total tokens).
+- Keep `generateContent` streaming instead of the Interactions API to avoid server-side interaction state.
+- Leave sampling `temperature` unset on Gemini 4 requests.
+- Keep inline media payloads instead of Files API uploads to avoid remote file lifecycle state and `--base-url` proxy incompatibilities.
+- Do not use legacy `google-generativeai`.
+- Keep bracketed visual graphics (`[...]`, echo captions, `[?????]`) intact instead of stripping them to lower reading speed.
+- Keep culturally specific foods, customs, and relational terms instead of domesticating them.
+- Keep speaker attribution grounded in explicit evidence; never identify a speaker from appearance or voice timbre alone.
 
-Use ASCII for documentation, code, and comments unless existing content requires another character set.
-Keep comments rare and explain non-obvious behavior.
-PEP 758 parenthesis-free `except X, Y:` syntax is valid in this repository.
-Use atomic output publication for final files.
-Do not use legacy `google-generativeai`.
+## Code invariants
 
-When a Gemini request does not require automatic function calling, construct its config with `_build_content_config()` so AFC is disabled explicitly instead of relying on SDK defaults.
-This requirement applies to structured, plain-text, tool-enabled, and tool-free requests that do not require automatic function calling.
-Assert required request configuration, including disabled AFC and sanitized wire schemas, on requests recorded through the real SDK client in end-to-end pipeline tests.
-Do not add standalone unit tests for config builder helpers.
+- Use ASCII for documentation, code, and comments unless existing content requires another character set.
+- Keep comments rare and explain only non-obvious behavior.
+- Do not change cache keys (`preflight-v1`, manifest SHA-256 prefix, audio patch cache identity) or add automatic cache revisions without approval.
+- Do not change timing semantics casually.
+- Do not remove failed-run artifacts that support resume.
+- Build Gemini configs via `_build_content_config()` whenever automatic function calling is not required, and assert disabled AFC and sanitized wire schemas on real SDK requests in `tests/test_e2e_pipeline.py` rather than adding unit tests for config helpers.
+- Keep `modules/` acyclic: `core` and `io` have no internal imports; `media` imports only `io`; `gemini` imports `core`, `io`, and `media`; `pipeline` orchestrates; `gemini_subs.py` stays CLI-only.
 
-Do not add automatic cache revisions without approval.
-Do not change timing semantics casually.
-Do not remove failed-run artifacts that support resume.
+## Testing rules
 
-Keep the five modules in `modules/` on an acyclic dependency graph:
-- `modules/core.py` and `modules/io.py` are foundations with no project-internal imports.
-- `modules/media.py` depends only on `io`.
-- `modules/gemini.py` depends on `core`, `io`, and `media` (for `AUDIO_MIME_TYPE`).
-- `modules/pipeline.py` orchestrates media and Gemini and owns the run lifecycle.
-- `gemini_subs.py` stays CLI-only: dotenv loading, argument parsing, validation, and dispatch.
-
-## Testing principles
-
-`tests/README.md` defines the test file layout, automated contract matrix, and anti-bloat boundaries.
-Keep the test suite small, fast, and pipeline-oriented (target 45 to 70 collected items across `tests/`).
-
-Default to end-to-end pipeline scenarios using tiny session-scoped real FFmpeg fixtures and `ScriptedGeminiClient` wrapping real `google.genai.Client` instances with `httpx2.MockTransport`.
-Never replace FFmpeg with fake command runners, never bypass `google.genai.Client` with a hand-rolled fake client, and never monkeypatch internal project functions (`media.*`, `gemini.*` stages, or `pipeline.*` helpers) to isolate pipeline stages.
-Do not add source-text, AST, prompt-prose, exact FFmpeg argument-array, manifest JSON, or private-helper assertions.
-
-Test each behavioral contract once at its highest practical boundary.
-Do not duplicate validation, caching, or formatting checks across modules, adapters, and the CLI.
-Add direct contract tests only for combinatorial validation rules, multi-codec media behavior, or filesystem failure paths that are impractical to trigger end-to-end.
-Extend an existing scenario when new behavior fits an established flow instead of adding single-assertion micro-tests.
-Group pure validation inputs by equivalence class instead of parametrizing every file extension, URL host, `argparse` error, or manifest key as separate pytest items.
-Parametrize across all supported codecs (`vp9`, `h264`, `hevc`) only when testing codec-specific probing and stream-copy splitting; use one shared H.264 fixture for codec-independent scenarios.
-
-Assert outputs, files, parsed WebVTT cues, persisted resume state, exit status, diagnostics, SDK config fields, and serialized wire schemas.
-Remove tests that only prove a feature, command, or symbol exists.
+- Keep the test suite compact (target 45 to 70 collected items).
+- Default to end-to-end scenarios using real FFmpeg fixtures (`tests/conftest.py`) and `ScriptedGeminiClient` over `httpx2.MockTransport`.
+- Never replace FFmpeg with fake runners, bypass `google.genai.Client`, or monkeypatch `modules.*` functions to isolate pipeline stages.
+- Do not add source-text, AST, prompt-prose, exact FFmpeg argument-array, manifest JSON, or private-helper assertions.
+- Test each contract once at its highest practical boundary; fold validation inputs by equivalence class, extend existing scenarios instead of adding single-assertion micro-tests, and parametrize all three codecs (`vp9`, `h264`, `hevc`) only for codec-specific probing and splitting.
 
 ## Validation matrix
 
-Run only checks strictly relevant to the changed files.
-Never chain unrelated tool checks for small, focused edits.
-For documentation or instruction edits, do not run pytest, ruff, compileall, shellcheck, or CLI help commands.
+Run only checks strictly relevant to the changed files; do not run code checks for documentation or instruction edits.
 
 | Changed files | Required checks |
 | --- | --- |
-| Documentation or instructions only | No code validation. Check Markdown semantics manually. |
-| `scripts/*.sh` | `shellcheck <changed-script>` on the changed script only. |
-| `modules/core.py` | `uv run pytest tests/test_audio_patch.py tests/test_text_contracts.py`. |
-| `modules/io.py` or `modules/media.py` | `uv run pytest tests/test_media_io.py`. |
-| `modules/gemini.py` or `modules/pipeline.py` | `uv run pytest tests/test_e2e_pipeline.py`. |
-| `gemini_subs.py` | `uv run pytest tests/test_cli.py` and `uv run python gemini_subs.py --help`. |
-| `scripts/benchmark.py` | `uv run pytest tests/test_e2e_pipeline.py -k benchmark` and `./scripts/benchmark.py --help`. |
-| `tests/` | Run `uv run pytest <changed-test-file>` (or `uv run pytest` when editing `tests/conftest.py` or `tests/support/`). |
-| Python production or test files | `uv run ruff check <changed-file>`, `uv run ruff format --check <changed-file>`, and `uv run ty check`. |
+| Documentation or instructions only | Check Markdown manually. |
+| `scripts/*.sh` | `shellcheck <changed-script>` |
+| `modules/core.py` | `uv run pytest tests/test_audio_patch.py tests/test_text_contracts.py` |
+| `modules/io.py` or `modules/media.py` | `uv run pytest tests/test_media_io.py` |
+| `modules/gemini.py` or `modules/pipeline.py` | `uv run pytest tests/test_e2e_pipeline.py` |
+| `gemini_subs.py` | `uv run pytest tests/test_cli.py` and `uv run python gemini_subs.py --help` |
+| `scripts/benchmark.py` | `uv run pytest tests/test_e2e_pipeline.py -k benchmark` and `./scripts/benchmark.py --help` |
+| `tests/` | `uv run pytest <changed-test-file>` (or `uv run pytest` for `tests/conftest.py` or `tests/support/`) |
+| Python production or test files | `uv run ruff check <changed-file>`, `uv run ruff format --check <changed-file>`, and `uv run ty check` |
 
-Run the full `uv run pytest` suite when the user requests it or when a change alters cross-module contracts.
+Run the full `uv run pytest` suite when requested or when changing cross-module contracts.

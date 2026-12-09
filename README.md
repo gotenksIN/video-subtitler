@@ -34,7 +34,6 @@ flowchart TD
 
 Preflight runs concurrently with splitting and subsequent audio extraction.
 Chunk generation waits for both media preparation and the preflight context.
-The work-directory lock stays held until all preflight work settles, including on failure.
 
 ## Features
 
@@ -207,32 +206,3 @@ Single-chunk runs follow the audio-disabled rows regardless of `--disable-audio-
   The CLI writes errors to standard error, and failed runs keep the work directory under `temp_video_chunks/` for retry.
 - Generated `.vtt` files are ignored by Git by default.
   Move or rename files if you want to track specific subtitle outputs.
-
-## Development
-
-Production modules live under `modules/`, orchestrated by `modules/pipeline.py` and dispatched by `gemini_subs.py`.
-`CONTEXT.md` documents the project's architectural choices and design decisions.
-`AGENTS.md` defines project-specific agent workflow and coding instructions, and `tests/README.md` documents the test contract matrix.
-Tests under `tests/` cover end-to-end pipeline flows and capability contracts.
-
-Run code quality checks and tests:
-
-```bash
-# Lint, format, and static checks
-shellcheck scripts/subtitle.sh scripts/yt-dl.sh scripts/ffmpeg.sh
-uv run ruff check .
-uv run ruff format --check .
-uv run python -m compileall -q .
-
-# Targeted capability tests or complete suite
-uv run pytest tests/test_e2e_pipeline.py
-uv run pytest tests/test_cli.py
-uv run pytest tests/test_media_io.py
-uv run pytest tests/test_audio_patch.py
-uv run pytest tests/test_text_contracts.py
-uv run pytest
-
-# CLI entry points
-uv run python gemini_subs.py --help
-./scripts/benchmark.py --help
-```
