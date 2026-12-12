@@ -1,7 +1,8 @@
-# Gemini subtitle generator
+# Subtext
 
-A Python CLI that uses the Google Gemini API to generate English WebVTT subtitles from video.
-It uses a four-pass pipeline:
+English WebVTT subtitles for everything said, shown, and implied.
+Subtext is a Python CLI that turns foreign video into English subtitles using the Google Gemini API.
+It transcribes speech, reads on-screen captions, researches speaker context, and translates dialogue through a four-pass pipeline:
 
 0. Researches participant identities and topic terminology with grounded web search and optional YouTube video analysis.
 1. Generates chunk subtitles concurrently using candidate speaker identities.

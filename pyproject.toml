@@ -1,7 +1,7 @@
 [project]
-name = "video-subtitler"
+name = "subtext"
 version = "0.1.0"
-description = "Gemini-powered CLI for generating VTT subtitles from video."
+description = "English WebVTT subtitles for everything said, shown, and implied in video."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
